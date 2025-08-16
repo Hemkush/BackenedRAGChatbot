@@ -3,6 +3,12 @@ from langchain_core.prompts import PromptTemplate
 from langchain_community.vectorstores import FAISS
 from langchain_community.chat_models import ChatOllama
 from langchain_huggingface import HuggingFaceEmbeddings
+import os
+from langchain_google_genai import ChatGoogleGenerativeAI
+from dotenv import load_dotenv
+
+load_dotenv()
+gemini_key = os.getenv("GEMINI_API_KEY")
 
 DB_FAISS_PATH = "vectorstore/db_faiss"
 
@@ -20,8 +26,15 @@ Question: {question}
 Answer:"""
     return PromptTemplate(input_variables=["context", "question"], template=template)
 
+# def get_llm():
+#     return ChatOllama(model="mistral", temperature=0.5)
+
 def get_llm():
-    return ChatOllama(model="mistral", temperature=0.5)
+    return ChatGoogleGenerativeAI(
+    model="gemini-2.0-flash",
+    temperature=0.5,
+    api_key=gemini_key
+)
 
 def build_qa_chain():
     vectorstore = get_vectorstore()

@@ -18,3 +18,5 @@ def encode_image_to_base64(image_data) -> str:
         buf = io.BytesIO()
         image_data.save(buf, format="PNG")
         return base64.b64encode(buf.getvalue()).decode("utf-8")
+    else:
+        raise ValueError("Invalid image data type. Must be bytes or PIL Image.")

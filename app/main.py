@@ -27,6 +27,12 @@ import io
 import requests
 from .services.ollama_llm import ask_text, ask_image
 from .services.file_utils import is_image, is_pdf, encode_image_to_base64
+import os
+from langchain_google_genai import ChatGoogleGenerativeAI
+from dotenv import load_dotenv
+
+load_dotenv()
+gemini_key = os.getenv("GEMINI_API_KEY")
 
 app = FastAPI()
 qa_chain = build_qa_chain()
@@ -80,8 +86,15 @@ Answer:"""
     return PromptTemplate(input_variables=["context", "question"], template=template)
 
 # Ollama LLM instance
+# def get_llm():
+#     return ChatOllama(model="mistral", temperature=0.5)
+
 def get_llm():
-    return ChatOllama(model="mistral", temperature=0.5)
+    return ChatGoogleGenerativeAI(
+    model="gemini-2.0-flash",
+    temperature=0.5,
+    api_key=gemini_key
+)
 
 # Embedding model
 def get_embeddings():
@@ -89,6 +102,8 @@ def get_embeddings():
 
 @app.post("/upload-query", response_model=QueryResponse)
 async def upload_and_query(file: UploadFile = File(...), query: str = Form(...)):
+    if file.filename is None:
+       return {"error": "No filename provided for uploaded file."}
     ext = os.path.splitext(file.filename)[1].lower()
     if ext not in [".pdf", ".txt"]:
         return {"result": "Unsupported file format", "sources": []}
@@ -164,8 +179,10 @@ async def ask(question: str = Form(...), file: UploadFile = File(None)):
     if file is None:
         return {"result": ask_text(question)}
 
+    if file.filename is None:
+        return {"error": "No filename provided for uploaded file."}
     ext = file.filename.lower()
-    _, ext_pdf = os.path.splitext(file.filename.lower())
+    _, ext_pdf = os.path.splitext(ext)
     if is_image(ext):
         image_bytes = await file.read()
         image_b64 = encode_image_to_base64(image_bytes)
