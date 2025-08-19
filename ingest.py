@@ -10,12 +10,14 @@ load_dotenv(find_dotenv())
 
 # Step 1: Load raw PDF(s)
 DATA_PATH="data/"
+import os
+
 def load_pdf_files(data):
-    loader = DirectoryLoader(data,
-                             glob='*.pdf',
-                             loader_cls=PyPDFLoader)
-    
-    documents=loader.load()
+    pdf_files = [os.path.join(data, f) for f in os.listdir(data) if f.endswith('.pdf')]
+    documents = []
+    for pdf_file in pdf_files:
+        loader = PyPDFLoader(pdf_file)
+        documents.extend(loader.load())
     return documents
 
 documents=load_pdf_files(data=DATA_PATH)

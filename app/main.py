@@ -28,8 +28,10 @@ import requests
 from .services.ollama_llm import ask_text, ask_image
 from .services.file_utils import is_image, is_pdf, encode_image_to_base64
 import os
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAI
 from dotenv import load_dotenv
+import pprint
+import json
 
 load_dotenv()
 gemini_key = os.getenv("GEMINI_API_KEY")
@@ -67,7 +69,7 @@ def query_llm(request: QueryRequest):
 
 
 # Function to split documents into chunks
-def split_documents(docs, chunk_size=500, chunk_overlap=100):
+def split_documents(docs, chunk_size=300, chunk_overlap=100):
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap
@@ -77,7 +79,7 @@ def split_documents(docs, chunk_size=500, chunk_overlap=100):
 # Prompt template
 def get_prompt():
     template = """Use the following context to answer the user's question.
-If you don't know the answer, say you don't know. Only use the provided context.
+If you don't know the answer, say you don't know. Only use the provided context, do not make up an answer, and give answer in a well formatted way in an effective manner.
 
 Context: {context}
 Question: {question}
@@ -92,7 +94,14 @@ Answer:"""
 def get_llm():
     return ChatGoogleGenerativeAI(
     model="gemini-2.0-flash",
-    temperature=0.5,
+    temperature=0.6,
+    api_key=gemini_key
+)
+
+def get_llm2():
+    return GoogleGenerativeAI(
+    model="gemini-2.0-flash",
+    temperature=0.6,
     api_key=gemini_key
 )
 
@@ -102,6 +111,16 @@ def get_embeddings():
 
 @app.post("/upload-query", response_model=QueryResponse)
 async def upload_and_query(file: UploadFile = File(...), query: str = Form(...)):
+    prompt_with_context = f"\n\nQuery: {query} """" Analyze the document, give answer in a valid JSON format and provide insights based on the context given in the query. Please provide a clear and concise summary of the main points, key findings, and any relevant recommendations or next steps.
+
+Return your answer in the following keys:
+    - Summary: A brief overview of the document's content and main themes.
+    - Key Findings: A list of the most important points or discoveries made in the document.
+    - Recommendations: Any suggested actions or next steps based on the analysis.
+    - Insights: Any additional observations or perspectives that can provide further context or understanding.
+
+Please use a formal and objective tone, and avoid any biased or speculative language.""" 
+    
     if file.filename is None:
        return {"error": "No filename provided for uploaded file."}
     ext = os.path.splitext(file.filename)[1].lower()
@@ -132,9 +151,14 @@ async def upload_and_query(file: UploadFile = File(...), query: str = Form(...))
         )
 
         # Invoke LLM
-        result = qa.invoke({"query": query})
+        result = qa.invoke({"query": prompt_with_context})
         source_docs = result["source_documents"]
+        print("result", result['result'])
 
+        cleaned_json_string = result['result'].strip().removeprefix("```json\n").removesuffix("```")
+        structured_data = json.loads(cleaned_json_string)
+
+        
         sources = []
         for doc in source_docs:
             meta = doc.metadata
@@ -144,7 +168,7 @@ async def upload_and_query(file: UploadFile = File(...), query: str = Form(...))
                 snippet=doc.page_content.strip()[:300].replace("\n", " ")
             ))
 
-        return QueryResponse(result=result["result"], sources=sources)
+        return QueryResponse(result=structured_data, sources=sources)
 
     finally:
         os.remove(tmp_path)
@@ -224,11 +248,12 @@ async def ask(question: str = Form(...), file: UploadFile = File(None)):
                 source=os.path.basename(meta.get("source", "uploaded")),
                 snippet=doc.page_content.strip()[:300].replace("\n", " ")
             ))
-
+            
           return {
                 "result": result["result"],
                 "sources": sources
             }
+        
 
         finally:
             os.remove(tmp_path) 
