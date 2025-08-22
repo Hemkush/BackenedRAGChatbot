@@ -30,7 +30,6 @@ from .services.file_utils import is_image, is_pdf, encode_image_to_base64
 import os
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAI
 from dotenv import load_dotenv
-import pprint
 import json
 
 load_dotenv()
